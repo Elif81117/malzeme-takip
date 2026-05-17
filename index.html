@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Malzeme">
+    <title>Malzeme Takip</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --blue: #007AFF;
+            --red: #FF3B30;
+            --green: #34C759;
+            --bg: #F2F2F7;
+            --card: #FFFFFF;
+            --text: #000000;
+            --secondary: #6C6C70;
+            --border: #C6C6C8;
+            --safe-top: env(safe-area-inset-top, 20px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: none;
+            flex-direction: column;
+            background: var(--bg);
+        }
+        .screen.active { display: flex; }
+
+        .navbar {
+            background: rgba(242,242,247,0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: calc(var(--safe-top) + 8px) 16px 10px;
+            border-bottom: 0.5px solid var(--border);
+            flex-shrink: 0;
+        }
+        .navbar-title {
+            font-size: 17px;
+            font-weight: 600;
+            text-align: center;
+        }
+        .navbar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 34px;
+        }
+        .nav-btn {
+            background: none;
+            border: none;
+            color: var(--blue);
+            font-size: 17px;
+            padding: 4px 0;
+            cursor: pointer;
+            min-width: 70px;
+        }
+        .nav-btn.right { text-align: right; }
+        .nav-btn.left { text-align: left; }
+        .nav-btn.bold { font-weight: 700; }
+
+        .search-wrap {
+            padding: 8px 16px 0;
+        }
+        .search-input {
+            width: 100%;
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: none;
+            background: rgba(116,116,128,0.12);
+            font-size: 16px;
+            color: var(--text);
+            outline: none;
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 0 calc(var(--safe-bottom) + 80px);
+        }
+
+        .section-header {
+            font-size: 13px;
+            color: var(--secondary);
+            padding: 16px 16px 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .card-list {
+            background: var(--card);
+            border-radius: 12px;
+            margin: 0 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .list-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 0.5px solid var(--border);
+            cursor: pointer;
+            gap: 12px;
+            transition: background 0.1s;
+        }
+        .list-item:last-child { border-bottom: none; }
+        .list-item:active { background: rgba(0,0,0,0.04); }
+
+        .list-item-info { flex: 1; min-width: 0; }
+        .list-item-title { font-size: 16px; font-weight: 500; }
+        .list-item-sub {
+            font-size: 13px;
+            color: var(--secondary);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .badge {
+            background: rgba(0,122,255,0.1);
+            color: var(--blue);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .chevron { color: #C7C7CC; font-size: 20px; flex-shrink: 0; }
+
+        .fab {
+            position: fixed;
+            bottom: calc(var(--safe-bottom) + 24px);
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            background: var(--blue);
+            border-radius: 28px;
+            border: none;
+            color: white;
+            font-size: 30px;
+            line-height: 56px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0,122,255,0.45);
+            z-index: 50;
+        }
+
+        /* Detail */
+        .detail-card {
+            background: var(--card);
+            border-radius: 12px;
+            margin: 12px 16px 0;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .detail-material { font-size: 24px; font-weight: 700; }
+        .detail-stdkod { font-size: 16px; color: var(--blue); margin-top: 4px; font-weight: 500; }
+        .detail-tanim { font-size: 14px; color: var(--secondary); margin-top: 6px; line-height: 1.4; }
+
+        .month-row {
+            display: flex;
+            align-items: center;
+            padding: 13px 16px;
+            border-bottom: 0.5px solid var(--border);
+            gap: 10px;
+        }
+        .month-row:last-child { border-bottom: none; }
+        .month-row.current-month { background: rgba(0,122,255,0.04); }
+        .month-label {
+            font-size: 15px;
+            min-width: 80px;
+        }
+        .month-label.current { color: var(--blue); font-weight: 600; }
+        .month-qty {
+            flex: 1;
+            font-size: 17px;
+            font-weight: 600;
+            text-align: center;
+        }
+        .edit-btn {
+            background: rgba(0,122,255,0.1);
+            border: none;
+            color: var(--blue);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 10px;
+            padding: 16px;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-primary { background: var(--blue); color: white; }
+        .btn-red { background: var(--red); color: white; }
+        .btn-gray { background: rgba(116,116,128,0.12); color: var(--text); }
+
+        /* Form */
+        .form-card {
+            background: var(--card);
+            border-radius: 12px;
+            margin: 0 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .form-row {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 0.5px solid var(--border);
+            gap: 10px;
+        }
+        .form-row:last-child { border-bottom: none; }
+        .form-label {
+            font-size: 15px;
+            color: var(--secondary);
+            min-width: 90px;
+            flex-shrink: 0;
+        }
+        .form-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            color: var(--text);
+            text-align: right;
+            background: transparent;
+        }
+        .form-input::placeholder { color: #C7C7CC; }
+
+        /* Modal */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 200;
+            display: none;
+            align-items: flex-end;
+        }
+        .overlay.active { display: flex; }
+        .modal {
+            background: var(--card);
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            padding: 20px 20px calc(var(--safe-bottom) + 24px);
+        }
+        .modal-handle {
+            width: 40px; height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin: 0 auto 16px;
+        }
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+        .modal-subtitle {
+            text-align: center;
+            color: var(--secondary);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .modal-block {
+            background: var(--bg);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .modal-block-title {
+            font-size: 12px;
+            color: var(--secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .modal-row { display: flex; gap: 8px; align-items: center; }
+        .modal-num {
+            flex: 1;
+            padding: 11px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border);
+            font-size: 20px;
+            font-weight: 600;
+            text-align: center;
+            outline: none;
+            background: white;
+            color: var(--text);
+        }
+        .modal-num:focus { border-color: var(--blue); }
+        .modal-add { background: var(--green); color: white; border: none; padding: 11px 16px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .modal-sub { background: var(--red); color: white; border: none; padding: 11px 16px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .modal-footer { display: flex; gap: 10px; margin-top: 4px; }
+        .modal-cancel { flex:1; padding: 14px; border-radius: 12px; border: none; background: rgba(116,116,128,0.12); font-size: 16px; font-weight: 600; cursor: pointer; }
+        .modal-save { flex:1; padding: 14px; border-radius: 12px; border: none; background: var(--blue); color: white; font-size: 16px; font-weight: 600; cursor: pointer; }
+
+        /* Import */
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 14px;
+            padding: 48px 20px;
+            text-align: center;
+            cursor: pointer;
+            margin: 0 16px;
+            background: var(--card);
+        }
+        .drop-zone:active { background: rgba(0,122,255,0.05); border-color: var(--blue); }
+        .drop-icon { font-size: 52px; }
+        .drop-text { font-size: 16px; color: var(--secondary); margin-top: 10px; line-height: 1.5; }
+
+        .step-list { margin: 0 16px; }
+        .step-item {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            padding: 12px 0;
+            border-bottom: 0.5px solid var(--border);
+        }
+        .step-item:last-child { border-bottom: none; }
+        .step-num {
+            width: 26px; height: 26px;
+            background: var(--blue);
+            color: white;
+            border-radius: 13px;
+            font-size: 14px;
+            font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .step-text { font-size: 15px; line-height: 1.4; }
+        .step-sub { font-size: 13px; color: var(--secondary); margin-top: 2px; }
+
+        .code-block {
+            background: #1C1C1E;
+            color: #E5E5EA;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-family: 'SF Mono', Menlo, monospace;
+            font-size: 12px;
+            overflow-x: auto;
+            white-space: nowrap;
+            margin: 0 16px;
+        }
+
+        /* Empty */
+        .empty {
+            text-align: center;
+            padding: 80px 30px;
+            color: var(--secondary);
+        }
+        .empty-icon { font-size: 64px; margin-bottom: 14px; }
+        .empty-text { font-size: 16px; line-height: 1.5; }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: calc(var(--safe-bottom) + 24px);
+            left: 20px; right: 20px;
+            background: rgba(28,28,30,0.92);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 14px 20px;
+            border-radius: 14px;
+            font-size: 15px;
+            text-align: center;
+            z-index: 500;
+            transform: translateY(120px);
+            opacity: 0;
+            transition: all 0.28s cubic-bezier(0.34,1.56,0.64,1);
+            pointer-events: none;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body>
+
+<!-- ═══ ARAMA EKRANI ═══ -->
+<div id="s-search" class="screen active">
+    <div class="navbar">
+        <div class="navbar-row">
+            <button class="nav-btn left" onclick="go('s-import')">Ayarlar</button>
+            <span class="navbar-title">Malzeme Takip</span>
+            <button class="nav-btn right" onclick="go('s-import')">İçe Aktar</button>
+        </div>
+        <div class="search-wrap">
+            <input type="search" class="search-input" id="searchQ"
+                placeholder="Malzeme kodu veya STD KOD ara…"
+                oninput="renderList(this.value)"
+                autocomplete="off" autocorrect="off" autocapitalize="off">
+        </div>
+    </div>
+    <div class="content" id="listArea"></div>
+    <button class="fab" onclick="openForm(null)">+</button>
+</div>
+
+<!-- ═══ DETAY EKRANI ═══ -->
+<div id="s-detail" class="screen">
+    <div class="navbar">
+        <div class="navbar-row">
+            <button class="nav-btn left" onclick="go('s-search')">‹ Geri</button>
+            <span class="navbar-title">Detay</span>
+            <button class="nav-btn right" onclick="openForm(activeMat)">Düzenle</button>
+        </div>
+    </div>
+    <div class="content" id="detailArea"></div>
+</div>
+
+<!-- ═══ FORM EKRANI ═══ -->
+<div id="s-form" class="screen">
+    <div class="navbar">
+        <div class="navbar-row">
+            <button class="nav-btn left" onclick="cancelForm()">İptal</button>
+            <span class="navbar-title" id="formTitle">Yeni Malzeme</span>
+            <button class="nav-btn right bold" onclick="saveForm()">Kaydet</button>
+        </div>
+    </div>
+    <div class="content">
+        <div class="section-header">Malzeme Bilgileri</div>
+        <div class="form-card">
+            <div class="form-row">
+                <label class="form-label">Material</label>
+                <input type="text" class="form-input" id="f-mat" placeholder="2.1480.014.2" autocomplete="off">
+            </div>
+            <div class="form-row">
+                <label class="form-label">STD KOD</label>
+                <input type="text" class="form-input" id="f-kod" placeholder="965417800" autocomplete="off">
+            </div>
+            <div class="form-row">
+                <label class="form-label">STD TANIM</label>
+                <input type="text" class="form-input" id="f-tanim" placeholder="Ürün açıklaması…" autocomplete="off">
+            </div>
+        </div>
+        <div class="section-header">Aylık Öngörü Miktarları</div>
+        <div class="form-card" id="formMonthFields"></div>
+    </div>
+</div>
+
+<!-- ═══ İÇE AKTAR / AYARLAR EKRANI ═══ -->
+<div id="s-import" class="screen">
+    <div class="navbar">
+        <div class="navbar-row">
+            <button class="nav-btn left" onclick="go('s-search')">‹ Geri</button>
+            <span class="navbar-title">Ayarlar & İçe Aktar</span>
+            <span class="nav-btn right"></span>
+        </div>
+    </div>
+    <div class="content">
+        <div class="section-header">Excel'den Veri Aktar</div>
+        <div class="drop-zone" onclick="document.getElementById('csvFile').click()">
+            <div class="drop-icon">📂</div>
+            <div class="drop-text">CSV dosyası seçmek için<br>buraya dokunun</div>
+        </div>
+        <input type="file" id="csvFile" accept=".csv,.txt" style="display:none" onchange="importCSV(this)">
+
+        <div class="section-header">Nasıl Yapılır?</div>
+        <div class="card-list step-list">
+            <div class="step-item">
+                <div class="step-num">1</div>
+                <div>
+                    <div class="step-text">Mac'te Excel dosyanızı açın</div>
+                    <div class="step-sub">Malzeme verilerinizin bulunduğu sayfa</div>
+                </div>
+            </div>
+            <div class="step-item">
+                <div class="step-num">2</div>
+                <div>
+                    <div class="step-text">Dosya → Farklı Kaydet → CSV (UTF-8)</div>
+                    <div class="step-sub">Dosya formatı: "CSV UTF-8 (Virgülle ayrılmış)"</div>
+                </div>
+            </div>
+            <div class="step-item">
+                <div class="step-num">3</div>
+                <div>
+                    <div class="step-text">AirDrop ile iPhone'a gönderin</div>
+                    <div class="step-sub">Veya iCloud Drive / Mail ile aktarın</div>
+                </div>
+            </div>
+            <div class="step-item">
+                <div class="step-num">4</div>
+                <div>
+                    <div class="step-text">Yukarıdaki alana dokunup dosyayı seçin</div>
+                    <div class="step-sub">Otomatik olarak içe aktarılır</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-header">Beklenen Sütun Sırası</div>
+        <div class="code-block">Material | STD KOD | STD TANIM | OCAK | ŞUBAT | MART | NİSAN | MAYIS | HAZİRAN | TEMMUZ | AĞUSTOS | EYLÜL | EKİM | KASIM | ARALIK</div>
+
+        <div class="section-header" style="margin-top:8px;">Verileri Dışa Aktar</div>
+        <div style="padding: 0 16px;">
+            <button class="btn btn-gray" onclick="exportCSV()" style="width:100%; margin-bottom:10px;">CSV Olarak Dışa Aktar</button>
+            <button class="btn btn-red" onclick="clearAll()" style="width:100%;">Tüm Verileri Sil</button>
+        </div>
+        <div style="height: 20px;"></div>
+    </div>
+</div>
+
+<!-- ═══ AY DÜZENLEME MODALI ═══ -->
+<div class="overlay" id="monthOverlay" onclick="overlayClick(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-handle"></div>
+        <div class="modal-title" id="mMonth">Mayıs</div>
+        <div class="modal-subtitle" id="mCurrent">Mevcut miktar: 9.200</div>
+
+        <div class="modal-block">
+            <div class="modal-block-title">Yeni Toplam Miktar</div>
+            <div class="modal-row">
+                <input type="number" class="modal-num" id="mAbsVal" placeholder="0" min="0">
+            </div>
+        </div>
+
+        <div class="modal-block">
+            <div class="modal-block-title">Ekle veya Çıkar</div>
+            <div class="modal-row">
+                <input type="number" class="modal-num" id="mAdjVal" placeholder="Miktar girin">
+                <button class="modal-add" onclick="doAdj(1)">+ Ekle</button>
+                <button class="modal-sub" onclick="doAdj(-1)">− Çıkar</button>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button class="modal-cancel" onclick="closeModal()">İptal</button>
+            <button class="modal-save" onclick="saveMonth()">Kaydet</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran',
+                'Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+const MONTH_MAP = {
+    'OCAK':'Ocak','SUBAT':'Şubat','ŞUBAT':'Şubat','MART':'Mart',
+    'NISAN':'Nisan','NİSAN':'Nisan','MAYIS':'Mayıs',
+    'HAZIRAN':'Haziran','HAZİRAN':'Haziran','TEMMUZ':'Temmuz',
+    'AGUSTOS':'Ağustos','AĞUSTOS':'Ağustos','EYLUL':'Eylül','EYLÜL':'Eylül',
+    'EKIM':'Ekim','EKİM':'Ekim','KASIM':'Kasım','ARALIK':'Aralık'
+};
+
+// ─── VERİ ────────────────────────────────────────────────
+let db = (() => { try { return JSON.parse(localStorage.getItem('mdb')) || {m:[]}; } catch { return {m:[]}; } })();
+let activeMat = null;
+let editMonth = null;
+
+function save() { localStorage.setItem('mdb', JSON.stringify(db)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function fmt(n) {
+    const v = Number(n) || 0;
+    return v.toLocaleString('tr-TR');
+}
+
+function parseNum(s) {
+    if (!s && s !== 0) return 0;
+    s = String(s).trim();
+    if (s.includes(',') && s.includes('.')) {
+        s = s.replace(/\./g,'').replace(',','.');
+    } else if (s.includes('.') && !s.includes(',')) {
+        const parts = s.split('.');
+        if (parts[parts.length-1].length === 3) s = s.replace(/\./g,'');
+    } else if (s.includes(',')) {
+        s = s.replace(',','.');
+    }
+    return parseFloat(s) || 0;
+}
+
+function emptyForecast() {
+    const f = {};
+    MONTHS.forEach(m => f[m] = 0);
+    return f;
+}
+
+// ─── NAVİGASYON ──────────────────────────────────────────
+function go(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+    if (screenId === 's-search') renderList(document.getElementById('searchQ').value);
+}
+
+// ─── LİSTE ───────────────────────────────────────────────
+function renderList(q) {
+    q = (q || '').trim().toLowerCase();
+    const el = document.getElementById('listArea');
+    const items = db.m.filter(m =>
+        !q ||
+        m.mat.toLowerCase().includes(q) ||
+        m.kod.toLowerCase().includes(q) ||
+        m.tanim.toLowerCase().includes(q)
+    );
+
+    if (!db.m.length) {
+        el.innerHTML = `<div class="empty">
+            <div class="empty-icon">📦</div>
+            <div class="empty-text">Henüz malzeme eklenmedi.<br><strong>+</strong> butonuna basarak ekleyin<br>veya Excel'den içe aktarın.</div>
+        </div>`;
+        return;
+    }
+    if (!items.length) {
+        el.innerHTML = `<div class="empty">
+            <div class="empty-icon">🔍</div>
+            <div class="empty-text">Sonuç bulunamadı.</div>
+        </div>`;
+        return;
+    }
+
+    const curMon = MONTHS[new Date().getMonth()];
+    const header = `<div class="section-header">${items.length} malzeme · ${curMon} öngörüsü</div>`;
+    const rows = items.map(m => `
+        <div class="list-item" onclick="openDetail('${m.id}')">
+            <div class="list-item-info">
+                <div class="list-item-title">${m.mat}</div>
+                <div class="list-item-sub">${m.kod} · ${m.tanim}</div>
+            </div>
+            <div class="badge">${fmt(m.f[curMon] || 0)}</div>
+            <div class="chevron">›</div>
+        </div>`).join('');
+    el.innerHTML = header + `<div class="card-list">${rows}</div>`;
+}
+
+// ─── DETAY ───────────────────────────────────────────────
+function openDetail(id) {
+    const m = db.m.find(x => x.id === id);
+    if (!m) return;
+    activeMat = id;
+    const curIdx = new Date().getMonth();
+
+    const monthRows = MONTHS.map((mon, i) => {
+        const isCur = i === curIdx;
+        return `<div class="month-row ${isCur ? 'current-month' : ''}">
+            <span class="month-label ${isCur ? 'current' : ''}">${mon}${isCur ? ' ●' : ''}</span>
+            <span class="month-qty">${fmt(m.f[mon] || 0)}</span>
+            <button class="edit-btn" onclick="openMonthModal('${id}','${mon}')">Düzenle</button>
+        </div>`;
+    }).join('');
+
+    document.getElementById('detailArea').innerHTML = `
+        <div class="detail-card">
+            <div class="detail-material">${m.mat}</div>
+            <div class="detail-stdkod">STD KOD: ${m.kod}</div>
+            <div class="detail-tanim">${m.tanim}</div>
+        </div>
+        <div class="section-header">Aylık Öngörü Miktarları</div>
+        <div class="card-list">${monthRows}</div>
+        <div class="action-row">
+            <button class="btn btn-gray" onclick="openForm('${id}')">✏️ Düzenle</button>
+            <button class="btn btn-red" onclick="deleteMat('${id}')">Sil</button>
+        </div>
+    `;
+    go('s-detail');
+}
+
+function deleteMat(id) {
+    if (!confirm('Bu malzemeyi silmek istediğinize emin misiniz?')) return;
+    db.m = db.m.filter(x => x.id !== id);
+    save();
+    toast('Malzeme silindi');
+    go('s-search');
+}
+
+// ─── AY MODALI ───────────────────────────────────────────
+function openMonthModal(matId, mon) {
+    const m = db.m.find(x => x.id === matId);
+    if (!m) return;
+    activeMat = matId;
+    editMonth = mon;
+    const cur = m.f[mon] || 0;
+    document.getElementById('mMonth').textContent = mon;
+    document.getElementById('mCurrent').textContent = `Mevcut miktar: ${fmt(cur)}`;
+    document.getElementById('mAbsVal').value = cur;
+    document.getElementById('mAdjVal').value = '';
+    document.getElementById('monthOverlay').classList.add('active');
+}
+
+function overlayClick(e) {
+    if (e.target === document.getElementById('monthOverlay')) closeModal();
+}
+
+function closeModal() {
+    document.getElementById('monthOverlay').classList.remove('active');
+    editMonth = null;
+}
+
+function doAdj(sign) {
+    const adj = parseFloat(document.getElementById('mAdjVal').value) || 0;
+    const cur = parseFloat(document.getElementById('mAbsVal').value) || 0;
+    const next = Math.max(0, cur + sign * adj);
+    document.getElementById('mAbsVal').value = next;
+    document.getElementById('mCurrent').textContent = `Önizleme: ${fmt(next)}`;
+    document.getElementById('mAdjVal').value = '';
+}
+
+function saveMonth() {
+    if (!activeMat || !editMonth) return;
+    const m = db.m.find(x => x.id === activeMat);
+    if (!m) return;
+    const val = parseFloat(document.getElementById('mAbsVal').value) || 0;
+    m.f[editMonth] = val;
+    save();
+    closeModal();
+    openDetail(activeMat);
+    toast(`${editMonth} güncellendi → ${fmt(val)}`);
+}
+
+// ─── FORM ────────────────────────────────────────────────
+let formId = null;
+
+function openForm(id) {
+    formId = id;
+    const m = id ? db.m.find(x => x.id === id) : null;
+    document.getElementById('formTitle').textContent = m ? 'Malzeme Düzenle' : 'Yeni Malzeme';
+    document.getElementById('f-mat').value = m ? m.mat : '';
+    document.getElementById('f-kod').value = m ? m.kod : '';
+    document.getElementById('f-tanim').value = m ? m.tanim : '';
+
+    const mFields = MONTHS.map(mon => {
+        const val = m ? (m.f[mon] || 0) : 0;
+        return `<div class="form-row">
+            <label class="form-label">${mon}</label>
+            <input type="number" class="form-input" id="ff-${mon}" value="${val}" min="0" placeholder="0">
+        </div>`;
+    }).join('');
+    document.getElementById('formMonthFields').innerHTML = mFields;
+    go('s-form');
+}
+
+function cancelForm() {
+    if (formId) openDetail(formId);
+    else go('s-search');
+}
+
+function saveForm() {
+    const mat = document.getElementById('f-mat').value.trim();
+    const kod = document.getElementById('f-kod').value.trim();
+    const tanim = document.getElementById('f-tanim').value.trim();
+
+    if (!mat || !kod) { toast('Material ve STD KOD zorunludur!'); return; }
+
+    const f = {};
+    MONTHS.forEach(mon => {
+        f[mon] = parseFloat(document.getElementById(`ff-${mon}`).value) || 0;
+    });
+
+    if (formId) {
+        const m = db.m.find(x => x.id === formId);
+        if (m) { m.mat = mat; m.kod = kod; m.tanim = tanim; m.f = f; }
+    } else {
+        db.m.push({ id: uid(), mat, kod, tanim, f });
+    }
+    save();
+    toast('Kaydedildi ✓');
+    if (formId) { openDetail(formId); formId = null; }
+    else go('s-search');
+}
+
+// ─── CSV İÇE AKTAR ───────────────────────────────────────
+function importCSV(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const text = e.target.result;
+            const rows = parseCSV(text);
+            if (!rows.length) { toast('Veri bulunamadı veya format hatalı'); return; }
+            let added = 0, updated = 0;
+            rows.forEach(r => {
+                const ex = db.m.find(m => m.mat === r.mat);
+                if (ex) { ex.kod = r.kod; ex.tanim = r.tanim; Object.assign(ex.f, r.f); updated++; }
+                else { db.m.push({ id: uid(), ...r }); added++; }
+            });
+            save();
+            go('s-search');
+            toast(`✓ ${added} eklendi, ${updated} güncellendi`);
+        } catch(err) {
+            toast('Hata: ' + err.message);
+        }
+        input.value = '';
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+
+function parseCSV(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) throw new Error('CSV en az 2 satır olmalı (başlık + veri)');
+
+    const sep = detectSep(lines[0]);
+    const headers = splitLine(lines[0], sep).map(h => h.toUpperCase().trim());
+
+    const monthCols = {};
+    headers.forEach((h, i) => { if (MONTH_MAP[h]) monthCols[i] = MONTH_MAP[h]; });
+
+    const results = [];
+    for (let i = 1; i < lines.length; i++) {
+        const cols = splitLine(lines[i], sep);
+        const mat = (cols[0] || '').trim();
+        if (!mat) continue;
+        const f = emptyForecast();
+        Object.entries(monthCols).forEach(([idx, mon]) => {
+            f[mon] = parseNum(cols[idx] || '0');
+        });
+        results.push({ mat, kod: (cols[1]||'').trim(), tanim: (cols[2]||'').trim(), f });
+    }
+    return results;
+}
+
+function detectSep(line) {
+    const sc = (line.match(/;/g)||[]).length;
+    const cc = (line.match(/,/g)||[]).length;
+    return sc > cc ? ';' : ',';
+}
+
+function splitLine(line, sep) {
+    const cols = []; let cur = '', inQ = false;
+    for (const c of line) {
+        if (c === '"') { inQ = !inQ; }
+        else if (c === sep && !inQ) { cols.push(cur.trim()); cur = ''; }
+        else { cur += c; }
+    }
+    cols.push(cur.trim());
+    return cols;
+}
+
+// ─── CSV DIŞA AKTAR ──────────────────────────────────────
+function exportCSV() {
+    if (!db.m.length) { toast('Dışa aktarılacak veri yok'); return; }
+    const header = ['Material','STD KOD','STD TANIM',...MONTHS].join(';');
+    const rows = db.m.map(m =>
+        [m.mat, m.kod, m.tanim, ...MONTHS.map(mon => m.f[mon] || 0)].join(';')
+    );
+    const csv = [header, ...rows].join('\n');
+    const blob = new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `malzeme-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('CSV indirildi');
+}
+
+// ─── TEMİZLE ─────────────────────────────────────────────
+function clearAll() {
+    if (!confirm('Tüm veriler kalıcı olarak silinecek. Emin misiniz?')) return;
+    db = { m: [] };
+    save();
+    toast('Tüm veriler silindi');
+    go('s-search');
+}
+
+// ─── TOAST ───────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ─── SERVICE WORKER ──────────────────────────────────────
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// İlk yükleme
+renderList('');
+</script>
+</body>
+</html>

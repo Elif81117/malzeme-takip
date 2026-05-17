@@ -1,0 +1,17 @@
+{
+    "name": "Malzeme Takip",
+    "short_name": "Malzeme",
+    "description": "Malzeme ve müşteri kodu eşleştirme, aylık öngörü takibi",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#F2F2F7",
+    "theme_color": "#007AFF",
+    "icons": [
+        {
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23007AFF'/><text y='.9em' font-size='75' x='12'>📦</text></svg>",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}
